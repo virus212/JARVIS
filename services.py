@@ -3,12 +3,19 @@
 Espone start/stop/restart/status/tail-log via PID files in /tmp.
 JARVIS agisce come orchestratore: niente shell injection, whitelist di azioni,
 spawn detached cosi' i processi sopravvivono ai restart di JARVIS.
+
+Fix v2.5.1: i servizi avviati esternamente a JARVIS (es. via shell o launcher)
+vengono riconosciuti via probe della porta + lookup PID via /proc o `ss`.
+Senza questo fix, premere Start su un servizio gia' up esternamente generava
+"Address already in use" perche' is_running() guardava solo il PID file.
 """
 from __future__ import annotations
 
 import logging
 import os
+import re
 import signal
+import socket
 import subprocess
 import time
 from pathlib import Path
@@ -130,9 +137,41 @@ def _is_pid_alive(pid: int) -> bool:
         return False
 
 
+def _port_listening(port: int, host: str = "127.0.0.1", timeout: float = 0.2) -> bool:
+    """Quick TCP connect — molto piu' veloce di http_probe (~5ms vs 1500ms timeout).
+    Usato come check leggero in get_status / start_service."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except (OSError, socket.timeout):
+        return False
+
+
+def _find_pid_by_port(port: int) -> Optional[int]:
+    """Trova il PID che ascolta sulla porta via `ss -tlnp`. None se non trovato.
+    Usato per riconoscere servizi avviati esternamente a JARVIS."""
+    try:
+        result = subprocess.run(
+            ["ss", "-tlnp"], capture_output=True, text=True, timeout=2
+        )
+    except (subprocess.SubprocessError, OSError, FileNotFoundError):
+        return None
+    for line in result.stdout.splitlines():
+        if f":{port} " not in line or "LISTEN" not in line:
+            continue
+        m = re.search(r"pid=(\d+)", line)
+        if m:
+            return int(m.group(1))
+    return None
+
+
 def is_running(svc_id: str) -> bool:
+    """True se c'e' un processo che ascolta sulla porta del servizio.
+    Riconosce sia servizi avviati da JARVIS (PID file) sia esterni (port probe)."""
     pid = _read_pid(svc_id)
-    return pid is not None and _is_pid_alive(pid)
+    if pid is not None and _is_pid_alive(pid):
+        return True
+    return _port_listening(get_port(svc_id))
 
 
 def http_probe(svc_id: str, timeout: float = 1.5) -> bool:
@@ -143,6 +182,22 @@ def http_probe(svc_id: str, timeout: float = 1.5) -> bool:
         return r.status_code in (200, 302)
     except requests.RequestException:
         return False
+
+
+def cleanup_stale_pids() -> dict:
+    """All'avvio di JARVIS rimuove i PID file il cui processo e' morto.
+    Cosi' get_status() non vede piu' "fantasmi" e la UI parte pulita."""
+    cleaned = []
+    for svc_id, svc in SERVICES.items():
+        pid = _read_pid(svc_id)
+        if pid is None:
+            continue
+        if not _is_pid_alive(pid):
+            Path(svc["pid_file"]).unlink(missing_ok=True)
+            cleaned.append((svc_id, pid))
+    if cleaned:
+        logger.info(f"cleanup_stale_pids: rimossi {len(cleaned)} PID file stale: {cleaned}")
+    return {"cleaned": cleaned}
 
 
 def get_status(svc_id: str, host_hint: str | None = None) -> dict:
