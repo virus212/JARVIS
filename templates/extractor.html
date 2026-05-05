@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DARK TRIAD · Lettura delle Tracce</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">DARK TRIAD</a>
+    <span class="brand-subtitle">lettura delle tracce</span>
+    <span class="topbar-right">
+      <span class="stats-strip">
+        <span class="stat"><span class="stat-label">pensieri</span><span class="stat-value">{{ stats.calls }}</span></span>
+        <span class="stat"><span class="stat-label">tributo</span><span class="stat-value">€{{ "%.4f"|format(stats.estimated_eur) }}</span></span>
+      </span>
+      {{ user }} · <a href="/logout">esci</a>
+    </span>
+  </header>
+  <nav class="nav-tabs">
+    <a href="/">⛤ Pannello</a>
+    <a href="/orchestrator">⚗ Rito di Evocazione</a>
+    <a href="/codex">📜 Codex</a>
+    <a href="/extractor" class="active">👁 Lettura delle Tracce</a>
+  </nav>
+
+  <main class="container container-narrow">
+    <h1 class="page-title">👁 Lettura delle Tracce</h1>
+    <p style="color: var(--fg-2); margin-bottom: 24px;">
+      Estrazione AI-mediata: usa <strong>Claude in Chrome</strong> (abbonamento Pro/Max, niente API)
+      per leggere le chat dal browser e producili in JSON. Poi incolla qui sotto: The Thinker
+      converte tutto in formato TIH e i tre artefatti la vedono come una qualsiasi altra chat.
+    </p>
+
+    <section class="form-card">
+      <div class="field">
+        <label>① Scegli la piattaforma</label>
+        <select id="platform">
+          <option value="whatsapp">WhatsApp Web</option>
+          <option value="telegram">Telegram Web</option>
+          <option value="discord">Discord</option>
+          <option value="reddit">Reddit</option>
+          <option value="generic">Generic / altro</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>② Copia questo prompt e incollalo in Claude in Chrome</label>
+        <pre id="prompt-template" class="preview" style="cursor: pointer;" title="click per copiare">caricamento...</pre>
+        <small>click sul box per copiare. Poi apri Claude in Chrome → incolla → conferma → copia il JSON che ti restituisce.</small>
+      </div>
+
+      <div class="field">
+        <label for="json-paste">③ Incolla qui il JSON estratto da Claude</label>
+        <textarea id="json-paste" rows="12"
+                  placeholder='{"platform":"whatsapp","channel_name":"...","messages":[...]}'
+                  style="font-family: inherit; font-size: 12px;"></textarea>
+        <small>il JSON deve seguire lo schema mostrato nel prompt. Validazione strict prima dell'import.</small>
+      </div>
+
+      <button id="import-btn" class="btn btn-primary btn-large">
+        ☥ IMPORTA E SCRIVI IN TIH
+      </button>
+    </section>
+
+    <section id="result" class="hidden">
+      <div id="result-success" class="result-card hidden">
+        <h3>✓ Import riuscito</h3>
+        <div id="result-details" style="color: var(--fg-1);"></div>
+      </div>
+      <div id="result-error" class="warning hidden"></div>
+    </section>
+  </main>
+
+  <script src="/static/toast.js"></script>
+  <script>
+    // ── Prompt templates per piattaforma ─────────────────────────────────
+    const PROMPT_TEMPLATES = {
+      whatsapp: `Sei un assistente che estrae chat WhatsApp Web in formato JSON strutturato.
+
+Apri la chat aperta a lato e leggi tutti i messaggi visibili. Per ogni messaggio identifica:
+- timestamp (formato ISO 8601 in UTC; deduci l'anno se non esplicito, default \${new Date().getFullYear()})
+- sender_name: chi scrive (display name come visualizzato in WA Web)
+- text: contenuto del messaggio (testo soltanto, niente media)
+
+Restituisci SOLO un JSON valido in questo formato (niente commenti, niente preamboli):
+
+{
+  "platform": "whatsapp",
+  "channel_name": "<nome chat dall'header>",
+  "messages": [
+    {"id": 1, "date": "2026-04-12T09:15:00+00:00", "sender_name": "Marco", "text": "Ciao!"},
+    {"id": 2, "date": "2026-04-12T09:18:00+00:00", "sender_name": "Lucia", "text": "Buongiorno"}
+  ]
+}
+
+Includi tutti i messaggi visibili. Salta i system messages ("è entrato in chat", "messaggio cifrato", ecc.).`,
+
+      telegram: `Sei un assistente che estrae chat Telegram Web in formato JSON strutturato.
+
+Leggi tutti i messaggi visibili nella chat aperta. Per ogni messaggio identifica:
+- timestamp (formato ISO 8601 in UTC)
+- sender_name: chi scrive
+- text: contenuto del messaggio
+- forwarded_from (se è un forward): {"name": "<canale origine>", "type": "channel"}
+
+Restituisci SOLO un JSON valido (niente commenti):
+
+{
+  "platform": "telegram",
+  "channel_name": "<nome chat o canale>",
+  "messages": [
+    {"id": 1, "date": "2026-04-12T09:15:00+00:00", "sender_name": "Marco", "text": "..."},
+    {"id": 2, "date": "2026-04-12T09:20:00+00:00", "sender_name": "@TgChannel", "text": "...", "forwarded_from": {"name": "OtherChannel", "type": "channel"}}
+  ]
+}`,
+
+      discord: `Sei un assistente che estrae messaggi Discord in formato JSON.
+
+Leggi tutti i messaggi visibili nel canale. Per ogni messaggio:
+- timestamp ISO 8601 UTC
+- sender_name (username Discord)
+- text (contenuto, ignora i blocchi embed)
+- reactions (opzionale): [{"emoji": "X", "count": N}]
+
+Restituisci SOLO un JSON valido (niente commenti):
+
+{
+  "platform": "discord",
+  "channel_name": "<server-name#channel-name>",
+  "messages": [
+    {"id": 1, "date": "2026-04-12T09:15:00+00:00", "sender_name": "marcox95", "text": "..."}
+  ]
+}`,
+
+      reddit: `Sei un assistente che estrae thread/comments Reddit in formato JSON.
+
+Leggi il thread aperto. Per ogni post + comment:
+- timestamp ISO 8601 UTC (Reddit mostra "X hours ago" — calcola il timestamp assoluto)
+- sender_name: username Reddit (senza prefisso u/)
+- text: contenuto del post/comment
+
+Restituisci SOLO un JSON valido (niente commenti):
+
+{
+  "platform": "reddit",
+  "channel_name": "<r/subreddit - titolo thread>",
+  "messages": [
+    {"id": 1, "date": "2026-04-12T09:15:00+00:00", "sender_name": "marcox95", "text": "..."}
+  ]
+}`,
+
+      generic: `Sei un assistente che estrae messaggi da qualsiasi piattaforma di chat web in formato JSON strutturato.
+
+Leggi tutti i messaggi visibili nella chat aperta nel browser. Per ogni messaggio identifica:
+- timestamp ISO 8601 UTC (deduci se non esplicito)
+- sender_name (display name del mittente)
+- text (contenuto)
+
+Restituisci SOLO un JSON valido (niente commenti, niente preamboli):
+
+{
+  "platform": "generic",
+  "channel_name": "<nome che descriva la chat>",
+  "messages": [
+    {"id": 1, "date": "2026-04-12T09:15:00+00:00", "sender_name": "X", "text": "..."}
+  ]
+}`,
+    };
+
+    const platformSel = document.getElementById('platform');
+    const promptBox = document.getElementById('prompt-template');
+    function updatePrompt() {
+      const tpl = PROMPT_TEMPLATES[platformSel.value] || PROMPT_TEMPLATES.generic;
+      promptBox.textContent = tpl.replace('${new Date().getFullYear()}', new Date().getFullYear());
+    }
+    platformSel.addEventListener('change', updatePrompt);
+    updatePrompt();
+
+    promptBox.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(promptBox.textContent);
+        toast('Prompt copiato negli appunti', 'success');
+      } catch (e) {
+        toast('Copia fallita: usa selezione manuale', 'error');
+      }
+    });
+
+    // ── Import ────────────────────────────────────────────────────────────
+    document.getElementById('import-btn').addEventListener('click', async () => {
+      const raw = document.getElementById('json-paste').value.trim();
+      if (!raw) {
+        toast('Incolla prima il JSON di Claude', 'warn');
+        return;
+      }
+
+      let payload;
+      try {
+        payload = JSON.parse(raw);
+      } catch (e) {
+        showError(`JSON non valido: ${e.message}`);
+        return;
+      }
+      // Forza la piattaforma scelta nella select se diversa
+      if (!payload.platform) payload.platform = platformSel.value;
+
+      const btn = document.getElementById('import-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> importando...';
+      showSuccess('', false);
+      hideError();
+
+      try {
+        const r = await fetch('/api/import/external', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await r.json();
+        if (!r.ok || !data.ok) {
+          showError(data.error || `HTTP ${r.status}`);
+          toast('Import fallito', 'error');
+          return;
+        }
+        const mihawkUrl = `http://${location.hostname}:5000/`;
+        showSuccess(`
+          <p>✓ <strong>${data.messages_count}</strong> messaggi importati,
+          <strong>${data.users_count}</strong> utenti unici.</p>
+          <p style="margin-top:8px;"><strong>Cartella:</strong> <code>${data.channel_id}</code></p>
+          <p style="margin-top:8px;"><strong>Path:</strong> <code>${data.path}</code></p>
+          <div style="margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap;">
+            <a href="${mihawkUrl}" target="_blank" class="btn">↗ Apri in Mihawk</a>
+            <a href="/orchestrator" class="btn btn-primary">⚗ Vai al Rito di Evocazione</a>
+          </div>
+        `, true);
+        toast('Tracce assorbite', 'success');
+        document.getElementById('json-paste').value = '';
+      } catch (e) {
+        showError(`Errore di rete: ${e}`);
+        toast('Errore di rete', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '☥ IMPORTA E SCRIVI IN TIH';
+      }
+    });
+
+    function showSuccess(html, visible) {
+      const r = document.getElementById('result');
+      const s = document.getElementById('result-success');
+      const d = document.getElementById('result-details');
+      r.classList.remove('hidden');
+      d.innerHTML = html;
+      if (visible) s.classList.remove('hidden'); else s.classList.add('hidden');
+    }
+    function showError(msg) {
+      const r = document.getElementById('result');
+      const e = document.getElementById('result-error');
+      r.classList.remove('hidden');
+      e.innerHTML = `<strong>✗ Errore:</strong> ${msg}`;
+      e.classList.remove('hidden');
+    }
+    function hideError() {
+      document.getElementById('result-error').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>

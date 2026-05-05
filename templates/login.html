@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DARK TRIAD · Accesso</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
+</head>
+<body class="login-page">
+  <div class="login-container">
+    <pre class="login-ascii">     ▄▄▄▄    ▄▄▄       ██▀███   ██ ▄█▀
+    ▓█████▄ ▒████▄    ▓██ ▒ ██▒ ██▄█▒
+    ▒██▒ ▄██▒██  ▀█▄  ▓██ ░▄█ ▒▓███▄░
+    ▒██░█▀  ░██▄▄▄▄██ ▒██▀▀█▄  ▓██ █▄
+    ░▓█  ▀█▓ ▓█   ▓██▒░██▓ ▒██▒▒██▒ █▄
+    ░▒▓███▀▒ ▒▒   ▓▒█░░ ▒▓ ░▒▓░▒ ▒▒ ▓▒
+    ▒░▒   ░   ▒   ▒▒ ░  ░▒ ░ ▒░░ ░▒ ▒░
+     ░    ░   ░   ▒     ░░   ░ ░ ░░ ░
+     ░            ░  ░   ░     ░  ░
+   ▄▄▄█████▓ ██▀███   ██▓ ▄▄▄      ▓█████▄
+   ▓  ██▒ ▓▒▓██ ▒ ██▒▓██▒▒████▄    ▒██▀ ██▌
+   ▒ ▓██░ ▒░▓██ ░▄█ ▒▒██▒▒██  ▀█▄  ░██   █▌
+   ░ ▓██▓ ░ ▒██▀▀█▄  ░██░░██▄▄▄▄██ ░▓█▄   ▌
+     ▒██▒ ░ ░██▓ ▒██▒░██░ ▓█   ▓██▒░▒████▓
+     ▒ ░░   ░ ▒▓ ░▒▓░░▓   ▒▒   ▓▒█░ ▒▒▓  ▒
+       ░      ░▒ ░ ▒░ ▒ ░  ▒   ▒▒ ░ ░ ▒  ▒
+     ░        ░░   ░  ▒ ░  ░   ▒    ░ ░  ░
+               ░      ░        ░  ░   ░
+                                     ░     </pre>
+    <p class="login-motto">⛧ il rito comincia con la chiave ⛧</p>
+    {% if error %}
+    <div class="login-error">{{ error }}</div>
+    {% endif %}
+    <form method="POST" class="login-form">
+      <input type="text" name="username" placeholder="utente" required autofocus>
+      <input type="password" name="password" placeholder="parola del sigillo" required>
+      <button type="submit">VARCA LA SOGLIA</button>
+    </form>
+    <p class="login-hint">SSO attivo · una sola chiave per i quattro custodi</p>
+  </div>
+</body>
+</html>

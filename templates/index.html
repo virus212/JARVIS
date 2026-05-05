@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DARK TRIAD · Pannello di Controllo</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">DARK TRIAD</a>
+    <span class="brand-subtitle">i quattro che custodiscono il rito</span>
+    <span class="topbar-right">
+      <span class="stats-strip" id="topbar-stats">
+        <span class="stat"><span class="stat-label">sessione</span><span class="stat-value" id="ts-calls">{{ stats.calls }} · €{{ "%.4f"|format(stats.estimated_eur) }}</span></span>
+        <span class="stat" title="totale di sempre"><span class="stat-label">lifetime</span><span class="stat-value">{{ stats.lifetime.calls }} · €{{ "%.4f"|format(stats.lifetime.estimated_eur) }}</span></span>
+      </span>
+      {{ user }} · <a href="/logout">esci</a>
+    </span>
+  </header>
+
+  <main class="container">
+
+    {# ───── I TRE RITI ───── #}
+    <section>
+      <div class="section-title">
+        <h2>I Tre Riti</h2>
+        <span class="section-hint">artefatti della Dark Triad — controlla, avvia, ferma</span>
+      </div>
+      <div class="services-grid" id="services-grid">
+        <!-- Card popolate via JS dopo /api/services. Skeleton iniziale con stemmi: -->
+        <div class="service-card" style="--svc-color: var(--mihawk); --svc-sigil: '⛤';">
+          <div class="service-head">
+            <span class="service-icon"><img src="/static/stemmi/mihawk.png" alt="Mihawk"></span>
+            <div class="service-name">
+              <h3>Mihawk</h3>
+              <div class="service-subtitle">visualizza + analizza chat</div>
+            </div>
+          </div>
+          <div class="service-status-row">
+            <span class="status-pill is-down">caricamento...</span>
+            <span class="service-port">port 5000</span>
+          </div>
+          <div class="service-actions">
+            <button class="btn" disabled>—</button>
+            <button class="btn" disabled>—</button>
+          </div>
+        </div>
+        <div class="service-card" style="--svc-color: var(--tih); --svc-sigil: '⛧';">
+          <div class="service-head">
+            <span class="service-icon"><img src="/static/stemmi/tih.png" alt="TIH"></span>
+            <div class="service-name">
+              <h3>TheInvisibleHand</h3>
+              <div class="service-subtitle">estrae chat Telegram/WA</div>
+            </div>
+          </div>
+          <div class="service-status-row">
+            <span class="status-pill is-down">caricamento...</span>
+            <span class="service-port">port 5050</span>
+          </div>
+          <div class="service-actions">
+            <button class="btn" disabled>—</button>
+            <button class="btn" disabled>—</button>
+          </div>
+        </div>
+        <div class="service-card" style="--svc-color: var(--horcrux); --svc-sigil: '☥';">
+          <div class="service-head">
+            <span class="service-icon"><img src="/static/stemmi/horcrux.png" alt="Horcrux"></span>
+            <div class="service-name">
+              <h3>Horcrux</h3>
+              <div class="service-subtitle">genera wordlist password</div>
+            </div>
+          </div>
+          <div class="service-status-row">
+            <span class="status-pill is-down">caricamento...</span>
+            <span class="service-port">port 5100</span>
+          </div>
+          <div class="service-actions">
+            <button class="btn" disabled>—</button>
+            <button class="btn" disabled>—</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {# ───── THE THINKER (JARVIS) ───── #}
+    <section>
+      <div class="section-title">
+        <h2>The Thinker</h2>
+        <span class="section-hint">il quarto che pensa</span>
+      </div>
+      <div class="jarvis-panel">
+        <div class="jarvis-panel-content">
+          <div class="jarvis-panel-title">
+            <span class="icon">⛧</span>
+            <h2>The Thinker</h2>
+          </div>
+          <p style="color: var(--fg-1); font-size: 13px;">
+            L'orchestratore arcano: legge il profilo del bersaglio dai tre artefatti,
+            consulta l'oracolo (Claude) e plasma la wordlist su misura.
+          </p>
+
+          {% if not api_ready %}
+          <div class="cost-warning">
+            ⚠️ <strong>Chiave API mancante</strong> — il server non ha <code>ANTHROPIC_API_KEY</code> impostata. The Thinker non può funzionare.
+          </div>
+          {% elif not jarvis_active %}
+          <div class="cost-warning">
+            ⚠️ <strong>Servizio a pagamento</strong> — ogni pensiero consuma token Claude API.
+            <span class="cost-est">
+              Costo stimato: <strong>~€0.05–0.20</strong> per generazione wordlist (varia con dimensione chat).
+              Modello: <code>claude-opus-4-7</code>.
+            </span>
+          </div>
+          <div class="jarvis-status-row">
+            <span class="jarvis-state-badge is-off">DISATTIVATO</span>
+            <div class="jarvis-actions">
+              <button id="btn-activate" class="btn btn-primary btn-large">⛤ EVOCA THE THINKER</button>
+            </div>
+          </div>
+          {% else %}
+          <div class="jarvis-status-row">
+            <span class="jarvis-state-badge is-on">ATTIVO · THE THINKER PENSA</span>
+            <div class="jarvis-actions">
+              <a href="/orchestrator" class="btn btn-primary">⚗ Rito di Evocazione</a>
+              <a href="/codex" class="btn">📜 Codex</a>
+              <a href="/extractor" class="btn">👁 Lettura delle Tracce</a>
+              <button id="btn-deactivate" class="btn btn-ghost">disattiva</button>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Pensieri</div>
+              <div class="stat-value" id="sg-calls">{{ stats.calls }}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Token In</div>
+              <div class="stat-value" id="sg-in">{{ stats.tokens_in }}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Token Out</div>
+              <div class="stat-value" id="sg-out">{{ stats.tokens_out }}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Tributo</div>
+              <div class="stat-value">€<span id="sg-eur">{{ "%.4f"|format(stats.estimated_eur) }}</span></div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    {# ───── GRIMORIO (decision log preview) ───── #}
+    <section>
+      <div class="section-title">
+        <h2>Grimorio</h2>
+        <span class="section-hint">i pensieri passati di The Thinker</span>
+      </div>
+      <div class="result-card">
+        <h3>📜 Ultimi pensieri</h3>
+        <div id="grimoire-list" style="color: var(--fg-2); font-size: 13px;">
+          <em>caricamento del grimorio...</em>
+        </div>
+      </div>
+    </section>
+
+    {# ───── PERGAMENE (help / quick refs) ───── #}
+    <section>
+      <div class="section-title">
+        <h2>Pergamene</h2>
+        <span class="section-hint">guide e collegamenti</span>
+      </div>
+      <div class="services-grid">
+        <a class="service-card" href="javascript:void(0)" id="pergamena-wordlists" style="--svc-color: var(--horcrux); --svc-sigil: '🜲'; cursor: pointer; text-decoration: none; color: inherit;">
+          <div class="service-head">
+            <span class="service-icon">📋</span>
+            <div class="service-name">
+              <h3>Wordlists Manager</h3>
+              <div class="service-subtitle">tutte le wordlist · download · delete</div>
+            </div>
+          </div>
+          <p style="color: var(--fg-2); font-size: 12px; margin: 12px 0;">
+            Pannello Horcrux con tutte le wordlist generate, dimensioni, history, esport in 4 formati (txt/Hashcat/John/JSON).
+          </p>
+        </a>
+        <div class="service-card" style="--svc-color: var(--accent); --svc-sigil: '☥';">
+          <div class="service-head">
+            <span class="service-icon">📖</span>
+            <div class="service-name">
+              <h3>Guida</h3>
+              <div class="service-subtitle">flusso end-to-end</div>
+            </div>
+          </div>
+          <p style="color: var(--fg-2); font-size: 12px; margin: 12px 0;">
+            1. Estrai chat in TIH<br>
+            2. Indicizzala in Mihawk<br>
+            3. Evoca The Thinker<br>
+            4. Rito o Codex
+          </p>
+        </div>
+        <div class="service-card" style="--svc-color: var(--accent); --svc-sigil: '🜍';">
+          <div class="service-head">
+            <span class="service-icon">⚙</span>
+            <div class="service-name">
+              <h3>Configurazione</h3>
+              <div class="service-subtitle">env vars + chiavi</div>
+            </div>
+          </div>
+          <p style="color: var(--fg-2); font-size: 12px; margin: 12px 0;">
+            <code>ANTHROPIC_API_KEY</code><br>
+            <code>JARVIS_USER / JARVIS_PASS</code><br>
+            <code>TOJI_SSO_KEY</code> (auto-gen)
+          </p>
+        </div>
+        <div class="service-card" style="--svc-color: var(--accent); --svc-sigil: '⛤';">
+          <div class="service-head">
+            <span class="service-icon">🜔</span>
+            <div class="service-name">
+              <h3>Status sistema</h3>
+              <div class="service-subtitle">salute servizi</div>
+            </div>
+          </div>
+          <p style="color: var(--fg-2); font-size: 12px; margin: 12px 0;">
+            JARVIS API: <code>{{ api_ready and 'pronto' or 'no key' }}</code><br>
+            Default model:<br>
+            <code>claude-opus-4-7</code>
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  {# Log viewer modal #}
+  <div id="log-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeLogModal()">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="log-modal-title">Log</h3>
+        <button class="btn btn-ghost" onclick="closeLogModal()">chiudi</button>
+      </div>
+      <div class="modal-body">
+        <pre id="log-modal-body">caricamento...</pre>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/toast.js"></script>
+  <script>
+    // ── Service polling + render ──────────────────────────────
+    const SERVICES_GRID = document.getElementById('services-grid');
+    // Sigilli arcani usati come decorazione corner ::after
+    const SIGILS = { mihawk: '⛤', tih: '⛧', horcrux: '☥' };
+    // Stemmi PNG ufficiali di ciascun tool
+    const STEMMI = {
+      mihawk:  '/static/stemmi/mihawk.png',
+      tih:     '/static/stemmi/tih.png',
+      horcrux: '/static/stemmi/horcrux.png',
+    };
+
+    function renderServiceCard(svc) {
+      const isUp = svc.status === 'up';
+      const isStarting = svc.status === 'starting';
+      const pillClass = isUp ? 'is-up' : (isStarting ? 'is-starting' : 'is-down');
+      const pillText = isUp ? 'UP' : (isStarting ? 'AVVIO...' : 'DOWN');
+      const pidLine = svc.pid ? `<span class="service-pid">PID ${svc.pid}</span>` : '';
+      const stemma = STEMMI[svc.id];
+
+      const buttons = [];
+      if (isUp) {
+        buttons.push(`<button class="btn btn-danger" data-action="stop" data-svc="${svc.id}">🛑 ferma</button>`);
+        buttons.push(`<a class="btn" href="${svc.url}" target="_blank" rel="noopener">↗ apri</a>`);
+        buttons.push(`<button class="btn btn-ghost btn-full" data-action="restart" data-svc="${svc.id}">↻ restart</button>`);
+        buttons.push(`<button class="btn btn-ghost btn-full" data-action="log" data-svc="${svc.id}">📜 log</button>`);
+      } else {
+        buttons.push(`<button class="btn btn-success" data-action="start" data-svc="${svc.id}">▶ avvia</button>`);
+        buttons.push(`<button class="btn btn-ghost" data-action="log" data-svc="${svc.id}">📜 log</button>`);
+      }
+
+      const iconHtml = stemma
+        ? `<img src="${stemma}" alt="${svc.name}">`
+        : svc.icon;
+
+      const portClass = svc.port_customized ? 'service-port is-customized' : 'service-port';
+      const portTitle = svc.port_customized
+        ? `personalizzata (default: ${svc.default_port})`
+        : 'click per modificare';
+
+      return `
+        <div class="service-card ${isUp ? 'is-up' : 'is-down'}"
+             style="--svc-color: ${svc.color}; --svc-sigil: '${SIGILS[svc.id] || '⛤'}';">
+          <div class="service-head">
+            <span class="service-icon">${iconHtml}</span>
+            <div class="service-name">
+              <h3>${svc.name}</h3>
+              <div class="service-subtitle">${svc.subtitle}</div>
+            </div>
+          </div>
+          <div class="service-status-row">
+            <span class="status-pill ${pillClass}">${pillText}</span>
+            <span class="${portClass}" data-svc="${svc.id}" data-port="${svc.port}"
+                  title="${portTitle}">port ${svc.port} ${pidLine}</span>
+          </div>
+          <div class="service-actions">${buttons.join('')}</div>
+        </div>
+      `;
+    }
+
+    // ── Port edit inline ──────────────────────────────────────
+    SERVICES_GRID.addEventListener('click', (e) => {
+      const portEl = e.target.closest('.service-port');
+      if (!portEl || portEl.classList.contains('editing')) return;
+      const svc = portEl.dataset.svc;
+      const currentPort = parseInt(portEl.dataset.port, 10);
+      portEl.classList.add('editing');
+      portEl.innerHTML = `
+        <span class="service-port-edit">
+          <input type="number" min="1024" max="65535" value="${currentPort}" autofocus>
+          <span class="service-port-edit-actions">
+            <button class="port-save" title="salva e riavvia">✓</button>
+            <button class="port-cancel" title="annulla">✗</button>
+          </span>
+        </span>
+      `;
+      const input = portEl.querySelector('input');
+      input.focus();
+      input.select();
+
+      const cancel = () => {
+        portEl.classList.remove('editing');
+        portEl.textContent = `port ${currentPort}`;
+        portEl.dataset.port = currentPort;
+        // Wait next polling refresh to get pidLine/customization back
+        setTimeout(refreshServices, 100);
+      };
+      const save = async () => {
+        const newPort = parseInt(input.value, 10);
+        if (!newPort || newPort < 1024 || newPort > 65535) {
+          toast('Porta fuori range (1024-65535)', 'warn');
+          input.focus();
+          return;
+        }
+        if (newPort === currentPort) {
+          cancel();
+          return;
+        }
+        try {
+          const r = await fetch(`/api/services/${svc}/port`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ port: newPort, restart: true }),
+          });
+          const data = await r.json();
+          if (!data.ok) {
+            toast(data.error || 'Errore set porta', 'error');
+            input.focus();
+            return;
+          }
+          toast(`${svc} → porta ${newPort}${data.restart ? ' (riavviato)' : ''}`, 'success');
+          setTimeout(refreshServices, 1200);
+        } catch (err) {
+          toast(`Errore: ${err}`, 'error');
+        }
+      };
+
+      portEl.querySelector('.port-save').addEventListener('click', save);
+      portEl.querySelector('.port-cancel').addEventListener('click', cancel);
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); save(); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
+      });
+    });
+
+    async function refreshServices() {
+      try {
+        const r = await fetch('/api/services');
+        const services = await r.json();
+        if (!Array.isArray(services)) return;
+        SERVICES_GRID.innerHTML = services.map(renderServiceCard).join('');
+      } catch (e) {
+        console.error('refreshServices fail', e);
+      }
+    }
+
+    SERVICES_GRID.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const svc = btn.dataset.svc;
+      const action = btn.dataset.action;
+
+      if (action === 'log') {
+        return openLogModal(svc);
+      }
+      if (action === 'stop') {
+        if (!confirm(`Fermare ${svc}?`)) return;
+      }
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>';
+      try {
+        const r = await fetch(`/api/services/${svc}/${action}`, { method: 'POST' });
+        const data = await r.json();
+        if (data.ok) {
+          toast(`${svc}: ${action} ok`, 'success');
+        } else {
+          toast(`${svc}: ${data.error || 'errore'}`, 'error');
+        }
+      } catch (err) {
+        toast(`Errore di rete: ${err}`, 'error');
+      } finally {
+        setTimeout(refreshServices, 800);
+      }
+    });
+
+    // ── Log modal ────────────────────────────────────────────
+    async function openLogModal(svcId) {
+      const modal = document.getElementById('log-modal');
+      const body = document.getElementById('log-modal-body');
+      const title = document.getElementById('log-modal-title');
+      title.textContent = `Log · ${svcId}`;
+      body.textContent = 'caricamento...';
+      modal.classList.remove('hidden');
+      try {
+        const r = await fetch(`/api/services/${svcId}/log?n=80`);
+        const data = await r.json();
+        body.textContent = (data.lines || []).join('\n') || '(log vuoto)';
+      } catch (e) {
+        body.textContent = `Errore: ${e}`;
+      }
+    }
+    function closeLogModal() {
+      document.getElementById('log-modal').classList.add('hidden');
+    }
+
+    // ── JARVIS activate / deactivate ─────────────────────────
+    document.getElementById('btn-activate')?.addEventListener('click', async () => {
+      const ok = confirm(
+        "EVOCAZIONE DI THE THINKER\n\n" +
+        "Servizio a pagamento: ogni richiesta consuma token Claude API.\n" +
+        "Costo stimato per wordlist: €0.05–0.20.\n\n" +
+        "Procedere?"
+      );
+      if (!ok) return;
+      try {
+        const r = await fetch('/api/jarvis/activate', { method: 'POST' });
+        const data = await r.json();
+        if (data.active) {
+          toast('The Thinker evocato', 'success');
+          setTimeout(() => location.reload(), 600);
+        } else {
+          toast(data.error || 'Attivazione fallita', 'error');
+        }
+      } catch (e) {
+        toast(`Errore: ${e}`, 'error');
+      }
+    });
+
+    document.getElementById('btn-deactivate')?.addEventListener('click', async () => {
+      try {
+        await fetch('/api/jarvis/deactivate', { method: 'POST' });
+        toast('The Thinker disattivato', 'info');
+        setTimeout(() => location.reload(), 400);
+      } catch (e) { toast(`Errore: ${e}`, 'error'); }
+    });
+
+    // ── Grimorio (recent decisions) ─────────────────────────
+    async function loadGrimoire() {
+      try {
+        const r = await fetch('/api/grimoire');
+        const data = await r.json();
+        const entries = data.entries || [];
+        const el = document.getElementById('grimoire-list');
+        if (!entries.length) {
+          el.innerHTML = '<em>nessun pensiero registrato. Evoca The Thinker e genera la prima wordlist.</em>';
+          return;
+        }
+        el.innerHTML = entries.map(e => `
+          <div style="padding: 10px 0; border-bottom: 1px solid var(--bg-3);">
+            <div style="color: var(--accent); font-size: 11px; letter-spacing: 1px;">
+              ${e.timestamp} · ${e.flow} · <code>${e.model || ''}</code>
+            </div>
+            <div style="color: var(--fg-1); margin-top: 4px;">${e.preview || '(nessuna preview)'}</div>
+          </div>
+        `).join('');
+      } catch (e) {
+        document.getElementById('grimoire-list').innerHTML = `<em>errore caricamento: ${e}</em>`;
+      }
+    }
+
+    // ── Init ──────────────────────────────────────────────
+    // Card "Wordlists Manager" → apre Horcrux /wordlists usando lo stesso host della UI
+    document.getElementById('pergamena-wordlists')?.addEventListener('click', async () => {
+      try {
+        const r = await fetch('/api/services/horcrux/status');
+        const data = await r.json();
+        if (data.url) {
+          window.open(`${data.url}/wordlists`, '_blank', 'noopener');
+        } else {
+          window.open(`http://${location.hostname}:5100/wordlists`, '_blank', 'noopener');
+        }
+      } catch (e) {
+        window.open(`http://${location.hostname}:5100/wordlists`, '_blank', 'noopener');
+      }
+    });
+
+    refreshServices();
+    setInterval(refreshServices, 4000);
+    loadGrimoire();
+  </script>
+</body>
+</html>

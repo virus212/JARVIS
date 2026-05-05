@@ -1,0 +1,36 @@
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ── IDE / OS ──
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ── Decision logs (riproducibilità ma contengono prompt/output reali → privacy) ──
+jarvis_decisions/*.json
+!jarvis_decisions/.gitkeep
+
+# ── Lifetime stats (uso personale, non condivisibile) ──
+jarvis_lifetime_stats.json
+
+# ── SSO token (runtime shared) ──
+.toji_sso.json
+
+# ── Log ──
+*.log
+*.pid
+
+# ── Local dev ──
+.env
+.env.local
+local_*
+
+# ── Claude / drafts ──
+.claude/
