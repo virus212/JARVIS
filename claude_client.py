@@ -120,7 +120,8 @@ def call_structured(
 ) -> dict:
     """Chiamata strutturata: forza Claude a rispondere con JSON conforme a `schema`.
 
-    - Auto-cache sul system prompt (top-level cache_control) per riduzione costi.
+    - Prompt caching ephemeral sul blocco system (system + schema concatenati per
+      garantire >1024 tok minimi richiesti da Anthropic per attivare la cache).
     - Typed exception handling: ClaudeCallError con .kind azionabile.
     - Retry-on-bad-JSON: se la prima risposta non parsa come JSON valido,
       ritenta UNA volta con un re-prompt esplicito.
@@ -136,11 +137,27 @@ def call_structured(
     used_model = model or DEFAULT_MODEL
     client = get_client()
 
+    # Prompt caching: il system prompt + schema sono STATICI per flow.
+    # Anthropic richiede min ~1024 tok per attivare la cache (Opus/Sonnet 4.x);
+    # includere lo schema nel blocco garantisce di superare la soglia anche per
+    # flow con system corto (es. codex, ~580 tok da solo).
+    cached_system_text = (
+        system
+        + "\n\n=== JSON output schema (rispondi conformemente) ===\n"
+        + json.dumps(schema, ensure_ascii=False, indent=2)
+    )
+    system_blocks = [
+        {
+            "type": "text",
+            "text": cached_system_text,
+            "cache_control": {"type": "ephemeral"},
+        }
+    ]
+
     base_kwargs: dict[str, Any] = {
         "model": used_model,
         "max_tokens": max_tokens,
-        "system": system,
-        "cache_control": {"type": "ephemeral"},
+        "system": system_blocks,
         "output_config": {"format": {"type": "json_schema", "schema": schema}},
     }
 

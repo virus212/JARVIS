@@ -33,6 +33,20 @@ JARVIS è un orchestratore AI con **3 ruoli**:
 
 ---
 
+## 🆕 Novità v2.6 (2026-05-05) — quality patch
+
+- 🚀 **Prompt caching corretto** (`claude_client.py`) — la versione precedente
+  passava `cache_control` come kwarg top-level di `messages.create()`, sintassi
+  non valida → la cache **non si attivava mai**. Ora `system` è una lista di
+  blocchi `[{"type": "text", "text": ..., "cache_control": {"type": "ephemeral"}}]`
+  e il blocco include anche lo schema JSON concatenato per garantire i ~1024 tok
+  minimi richiesti da Anthropic per Opus/Sonnet 4.x. Atteso risparmio
+  ~90% input tokens e ~85% latenza sulle call ripetute con lo stesso flow
+  (codex/orchestrator). Verifica via `cache_read_input_tokens` nei
+  `jarvis_decisions/*.json`.
+
+---
+
 ## Stack
 
 | Layer | Stack |
